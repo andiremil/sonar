@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Dark terminal theme (default) */
+:root {
+  --bg: #0b0e13;
+  --bg-gradient: linear-gradient(#0b0e13, #0b0e13);
+  --surface: #11161d;
+  --surface-strong: #1a212b;
+  --surface-muted: #161c25;
+  --ink: #e8edf3;
+  --ink-2: #c5ced9;
+  --muted: #8d99a8;
+  --subtle: #7d8899;
+  --border: #1f2733;
+  --border-strong: #3a4658;
+  --accent: #5ee3a1;
+  --accent-hover: #8af0bd;
+  --success: #2ebd85;
+  --danger: #f6465d;
+  --on-accent: #06210f;
+  --bg-solid: #0b0e13;
+  --bg-header: rgba(11, 14, 19, 0.92);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --bg: #f4f5f8;
+  --bg-gradient: linear-gradient(#f4f5f8, #f4f5f8);
+  --surface: #ffffff;
+  --surface-strong: #eceff4;
+  --surface-muted: #f1f3f7;
+  --ink: #122d45;
+  --ink-2: #334155;
+  --muted: #475569;
+  --subtle: #6b7585;
+  --border: #e1e5ec;
+  --border-strong: #b8c0cc;
+  --accent: #122d45;
+  --accent-hover: #1061a6;
+  --success: #12945a;
+  --danger: #d12f4c;
+  --on-accent: #ffffff;
+  --bg-solid: #ffffff;
+  --bg-header: rgba(255, 255, 255, 0.92);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  background: var(--bg);
+  background-image: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+.display {
+  font-family: 'Space Grotesk', sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', Menlo, monospace;
+}
+
+/* numbers in tables and tickers */
+.num {
+  font-family: 'JetBrains Mono', Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.th {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--subtle);
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 6px;
+}
+
+@keyframes row-in {
+  from {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+.row-new {
+  animation: row-in 1.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-new {
+    animation: none;
+  }
+}

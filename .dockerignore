@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.*
+.git
+contracts/out
+contracts/cache
+server/data
+traces.jsonl
+console.jsonl
+.circle

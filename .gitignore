@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+/build/
+/out/
+.vite/
+.cache/
+.parcel-cache/
+*.tsbuildinfo
+/coverage/
+
+# Environment files: never commit real values (env.example is the template)
+.env
+.env.*
+*.env
+.envrc
+
+# Secrets and wallet material
+.circle/
+recovery_file*
+*.pem
+*.key
+*.p12
+*.keystore
+/secrets/
+
+# Logs
+/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+bun-debug.log*
+traces.jsonl
+console.jsonl
+
+# Data the local server writes while it runs
+server/data/
+
+# Foundry (contract tooling from the project template)
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+/cache/
+# third-party Solidity dependencies, restored with `forge install`
+/lib/
+
+# Editors and OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
