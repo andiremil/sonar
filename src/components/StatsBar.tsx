@@ -38,7 +38,8 @@ export function StatsBar({ flow, symbol, range, onRangeChange, history }: Props)
 
   const hist = range > 0 && history.data?.rangeSeconds === range ? history.data : null
   const histPending = range > 0 && !hist
-  const loading = histPending || (flow.status === 'loading' && flow.transfers.length === 0)
+  // numbers show as soon as the first slice of blocks is read, and fill in as more history arrives
+  const loading = histPending || (!flow.firstLoadDone && flow.transfers.length === 0)
   const lag = flow.head !== null && flow.scannedTo !== null ? flow.head - flow.scannedTo : null
 
   const shownSeries = hist ? hist.series : series
@@ -57,7 +58,9 @@ export function StatsBar({ flow, symbol, range, onRangeChange, history }: Props)
 
   const statusLabel =
     flow.status === 'loading'
-      ? 'Scanning'
+      ? flow.head !== null
+        ? 'Syncing'
+        : 'Connecting'
       : flow.status === 'error'
         ? 'RPC issue, retrying'
         : flow.realtime
@@ -130,9 +133,14 @@ export function StatsBar({ flow, symbol, range, onRangeChange, history }: Props)
             ariaLabel={`${symbol} transfer volume over time`}
             format={(v) => `${sign}${compactNumber(v)}`}
           />
+        ) : flow.firstLoadDone && !histPending ? (
+          <p className="flex h-[52px] items-center justify-center rounded-md bg-[var(--surface-muted)] text-xs text-[var(--subtle)]">
+            Not enough {symbol} transfers in this window to draw a chart yet.
+          </p>
         ) : (
           <div className="h-[52px] animate-pulse rounded-md bg-[var(--surface-muted)]" />
         )}
+        {flow.scanning && !hist && <p className="mt-1 text-[11px] text-[var(--subtle)]">Filling in the rest of the recent window…</p>}
         {partial && <p className="mt-1 text-[11px] text-[var(--subtle)]">{partial}</p>}
         {flow.status === 'error' && flow.error && <p className="mt-1 text-[11px] text-[var(--danger)]">{flow.error.slice(0, 140)}</p>}
       </div>

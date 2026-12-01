@@ -11,6 +11,11 @@ const OLDER_STEP = 4000n
 const MAX_WINDOW = 30000n
 const MAX_GAP = 6000n
 const CHUNK = 2000n
+// First paint: a small slice of the newest blocks arrives fast, then the rest of the window fills in behind it.
+const QUICK_BLOCKS = 150n
+const BACKFILL_CHUNK = 500n
+// When the first window holds no transfers, look this many steps further back so the page can say when the last one happened.
+const WIDEN_STEPS = 4
 const POLL_MS = 4000
 // With a live WebSocket the poll only reconciles gaps, so it can be slow.
 const POLL_WS_MS = 15000
@@ -55,6 +60,10 @@ export interface FlowState {
   freshIds: Set<string>
   /** True while the WebSocket subscription is delivering transfers as they happen. */
   realtime: boolean
+  /** True once the first slice of recent blocks has been read, so an empty list is a fact and not a wait. */
+  firstLoadDone: boolean
+  /** True while the rest of the recent window is still being filled in. */
+  scanning: boolean
 }
 
 export interface FlowApi extends FlowState {
@@ -193,6 +202,8 @@ export function useTokenFlow(token: FlowToken, onNew?: (fresh: FlowTransfer[]) =
     loadingOlder: false,
     freshIds: new Set<string>(),
     realtime: false,
+    firstLoadDone: initial !== null,
+    scanning: false,
   }))
   const dataRef = useRef<Data>({ transfers: [], start: null, scanned: null })
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -314,15 +325,51 @@ export function useTokenFlow(token: FlowToken, onNew?: (fresh: FlowTransfer[]) =
     const poll = async () => {
       try {
         const head = await client.getBlockNumber()
+        // show the block number as soon as it is known, before any transfers are read
+        setState((p) => (p.head !== null && p.head >= head ? p : { ...p, head }))
         if (data.scanned === null) {
           const start = head > LOOKBACK_BLOCKS ? head - LOOKBACK_BLOCKS : 0n
-          const first = await scan(client, token, start, head, ctl)
+          const quickFrom = head - start > QUICK_BLOCKS ? head - QUICK_BLOCKS : start
+          setState((p) => ({ ...p, scanning: true }))
+          const first = await fetchRange(client, token, quickFrom, head)
           if (ctl.cancelled) return
           data.transfers = merge(data.transfers, first).merged
-          data.start = start
+          data.start = quickFrom
           data.scanned = head
           ctl.synced = true
           publish(head)
+          setState((p) => ({ ...p, firstLoadDone: true }))
+          writeCache(token.symbol, data)
+          // fill in the rest of the window, newest to oldest, showing each part as it arrives
+          let to = quickFrom - 1n
+          while (to >= start && !ctl.cancelled) {
+            const from = to - BACKFILL_CHUNK + 1n > start ? to - BACKFILL_CHUNK + 1n : start
+            try {
+              const part = await fetchRange(client, token, from, to)
+              if (ctl.cancelled) return
+              data.transfers = merge(data.transfers, part).merged
+              data.start = from
+              setState((p) => ({ ...p, transfers: data.transfers, startBlock: from }))
+            } catch {
+              break
+            }
+            to = from - 1n
+          }
+          // an empty window is widened a few steps so the page can say when the last transfer happened
+          for (let i = 0; i < WIDEN_STEPS && !ctl.cancelled && data.transfers.length === 0 && data.start !== null && data.start > 0n; i++) {
+            try {
+              const upTo: bigint = (data.start ?? 1n) - 1n
+              const fromBlock: bigint = upTo > OLDER_STEP ? upTo - OLDER_STEP + 1n : 0n
+              const older = await scan(client, token, fromBlock, upTo, ctl)
+              if (ctl.cancelled) return
+              data.transfers = merge(data.transfers, older).merged
+              data.start = fromBlock
+              setState((p) => ({ ...p, transfers: data.transfers, startBlock: fromBlock }))
+            } catch {
+              break
+            }
+          }
+          setState((p) => ({ ...p, scanning: false }))
           writeCache(token.symbol, data)
         } else if (head > data.scanned) {
           const gap = head - data.scanned
@@ -340,12 +387,13 @@ export function useTokenFlow(token: FlowToken, onNew?: (fresh: FlowTransfer[]) =
                     data.transfers = merged
           data.scanned = to
           publish(head, ctl.synced ? fresh : [])
+          setState((p) => (p.firstLoadDone ? p : { ...p, firstLoadDone: true }))
           writeCache(token.symbol, data)
           if (fresh.length > 0 && ctl.synced) onNewRef.current?.(fresh)
           ctl.synced = true
         } else {
           ctl.synced = true
-          setState((p) => ({ ...p, head, status: 'live', error: null }))
+          setState((p) => ({ ...p, head, status: 'live', error: null, firstLoadDone: true }))
         }
         rt.failures = 0
       } catch (e) {

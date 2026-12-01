@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ConnectKitButton } from 'connectkit'
 import { Moon, Radar, Search, Sun } from 'lucide-react'
 import { isAddress40 } from '@/lib/format'
 import { FLOW_TOKENS, type FlowToken } from '@/lib/tokens'
@@ -142,16 +141,6 @@ export function Header({ onSearch, token, onTokenChange, alerts, theme, onToggle
           >
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <ConnectKitButton.Custom>
-            {({ isConnected, show, truncatedAddress, ensName }) => (
-              <button
-                onClick={show}
-                className="h-9 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] transition-colors hover:bg-[var(--accent-hover)]"
-              >
-                {isConnected ? (ensName ?? truncatedAddress) : 'Connect wallet'}
-              </button>
-            )}
-          </ConnectKitButton.Custom>
         </div>
       </div>
     </header>

@@ -50,6 +50,18 @@ const SERIES_BUCKETS = 48
 const CANDLES = 40
 const BLOCK_SECONDS = 0.5 // observed average, used only to estimate when a pool was created
 
+/** A price only counts when it comes from a swap of at least this many USDC. Smaller swaps give meaningless prices. */
+export const PRICE_MIN_USD = 1
+/** Unit prices outside this range come from broken or nearly empty pools, so they are never shown. */
+const PRICE_MAX = 1_000_000
+const PRICE_MIN = 1e-12
+const saneUnitPrice = (px: number) => Number.isFinite(px) && px >= PRICE_MIN && px <= PRICE_MAX
+/** The price a swap can be quoted at, or null when it was too small or too strange to trust. */
+const quotedPrice = (s: SwapRec) => (Math.abs(s.u) >= PRICE_MIN_USD && saneUnitPrice(s.px) ? s.px : null)
+
+/** ok: a believable price from real size. low-liquidity: no swap big enough to quote. absurd-price: the latest quote is not believable. */
+export type Quality = 'ok' | 'low-liquidity' | 'absurd-price'
+
 export const symbolOf = (c: Ctx, token: string) => c.metas.get(token)?.symbol ?? token.slice(0, 8)
 
 // characters that are easy to swap for a letter in a copied name (U5DC, EUR0 ...)
@@ -95,6 +107,8 @@ interface Market {
   firstPx: number
   lastT: number
   lastPx: number
+  lastRawT: number
+  lastRawPx: number // latest quote from a swap of real size, even when it is not believable
   fee: number
   pools: Set<string>
   resolved: number // swaps whose trader is known
@@ -181,6 +195,8 @@ export function summarize(c: Ctx, rangeSeconds: number) {
         firstPx: 0,
         lastT: 0,
         lastPx: 0,
+        lastRawT: 0,
+        lastRawPx: 0,
         fee: pool.fee,
         pools: new Set(),
         resolved: 0,
@@ -202,21 +218,30 @@ export function summarize(c: Ctx, rangeSeconds: number) {
       m.sells += 1
       m.sellVolume += v
     }
-    if (v >= 0.01) {
-      if (s.t < m.firstT) {
-        m.firstT = s.t
-        m.firstPx = s.px
+    if (v >= PRICE_MIN_USD) {
+      if (s.t >= m.lastRawT) {
+        m.lastRawT = s.t
+        m.lastRawPx = s.px
       }
-      if (s.t >= m.lastT) {
-        m.lastT = s.t
-        m.lastPx = s.px
+      if (saneUnitPrice(s.px)) {
+        if (s.t < m.firstT) {
+          m.firstT = s.t
+          m.firstPx = s.px
+        }
+        if (s.t >= m.lastT) {
+          m.lastT = s.t
+          m.lastPx = s.px
+        }
       }
     }
   }
   const rows = [...markets.values()]
     .sort((a, b) => b.volume - a.volume)
     .slice(0, 100)
-    .map((m) => ({
+    .map((m) => {
+      const absurd = m.lastRawPx > 0 && !saneUnitPrice(m.lastRawPx)
+      const quality: Quality = absurd ? 'absurd-price' : m.lastPx > 0 ? 'ok' : 'low-liquidity'
+      return {
       token: m.token,
       symbol: symbolOf(c, m.token),
       volume: m.volume,
@@ -225,15 +250,17 @@ export function summarize(c: Ctx, rangeSeconds: number) {
       sells: m.sells,
       buyVolume: m.buyVolume,
       sellVolume: m.sellVolume,
-      price: m.lastPx,
-      changePct: m.firstPx > 0 && m.lastT > m.firstT ? ((m.lastPx - m.firstPx) / m.firstPx) * 100 : null,
+      quality,
+      price: quality === 'ok' ? m.lastPx : null,
+      changePct: quality === 'ok' && m.firstPx > 0 && m.lastT > m.firstT ? ((m.lastPx - m.firstPx) / m.firstPx) * 100 : null,
       lastT: m.lastT,
       pools: m.pools.size,
       fee: m.fee,
       trust: trustOf(c, m.token),
       createdT: m.born > 0 ? Math.round(c.headTs - (c.head - m.born) * BLOCK_SECONDS) : null,
       ...diversityFor(c, m.token, m),
-    }))
+      }
+    })
   const fewWalletsVolume = rows.reduce((sum, r) => sum + (r.flag && r.trust !== 'fake' ? r.volume : 0), 0)
   return {
     head: c.head,
@@ -277,7 +304,7 @@ export function recentSwaps(c: Ctx, o: { limit: number; token?: string; fakes: b
         side: s.u < 0 ? ('buy' as const) : ('sell' as const),
         usdc: Math.abs(s.u),
         amount: Math.abs(s.x),
-        price: s.px,
+        price: quotedPrice(s),
       }
     })
   return { head: c.head, swaps: recent }
@@ -308,6 +335,7 @@ export function tokenDetail(c: Ctx, token: string, rangeSeconds: number) {
   let sellVolume = 0
   let high = 0
   let low = Infinity
+  let sawAbsurd = false
   const poolIds = new Set<string>()
   const tm = { volume: 0, swaps: mine.length, resolved: 0, traders: new Map<number, TraderStat>() }
   for (const s of mine) {
@@ -325,7 +353,8 @@ export function tokenDetail(c: Ctx, token: string, rangeSeconds: number) {
     }
     const idx = Math.min(CANDLES - 1, Math.floor(((s.t - from) / rangeSeconds) * CANDLES))
     let cd = slots.get(idx)
-    const priced = v >= 0.01 && s.px > 0
+    const priced = v >= PRICE_MIN_USD && saneUnitPrice(s.px)
+    if (v >= PRICE_MIN_USD && !saneUnitPrice(s.px)) sawAbsurd = true
     if (!cd) {
       cd = { t: from + Math.round((idx / CANDLES) * rangeSeconds), o: priced ? s.px : 0, h: 0, l: Infinity, c: 0, v: 0, buyV: 0, sellV: 0 }
       slots.set(idx, cd)
@@ -357,7 +386,8 @@ export function tokenDetail(c: Ctx, token: string, rangeSeconds: number) {
     rangeSeconds,
     from,
     to,
-    price: last,
+    quality: (last > 0 ? 'ok' : sawAbsurd ? 'absurd-price' : 'low-liquidity'),
+    price: last > 0 ? last : null,
     changePct: first > 0 && candles.length > 1 ? ((last - first) / first) * 100 : null,
     high,
     low: Number.isFinite(low) ? low : 0,
@@ -423,7 +453,7 @@ function addFlow(f: TokenFlow, s: SwapRec) {
     f.sellUsd += v
     f.sellTok += Math.abs(s.x)
   }
-  if (v >= 0.01 && s.t >= f.lastT) {
+  if (v >= PRICE_MIN_USD && saneUnitPrice(s.px) && s.t >= f.lastT) {
     f.lastT = s.t
     f.lastPx = s.px
   }
@@ -554,7 +584,7 @@ export function walletDetail(c: Ctx, address: string, rangeSeconds: number) {
         side: s.u < 0 ? ('buy' as const) : ('sell' as const),
         usdc: Math.abs(s.u),
         amount: Math.abs(s.x),
-        price: s.px,
+        price: quotedPrice(s),
       }
     })
   return { address, rangeSeconds, from, to, volume, swaps: mine.length, buys, sells, pnl, lastT, tokens: rows, recent }

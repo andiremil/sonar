@@ -2,6 +2,9 @@ import type { Series } from '@/lib/series'
 
 export type Trust = 'official' | 'fake' | 'unknown'
 
+/** ok: a believable price. low-liquidity: no swap big enough to quote. absurd-price: the latest quote is not believable. */
+export type Quality = 'ok' | 'low-liquidity' | 'absurd-price'
+
 /** Why a token's volume looks thin: very few wallets, or a few wallets trading it back and forth */
 export type ActivityFlag = 'few-wallets' | 'round-trips' | null
 
@@ -14,7 +17,9 @@ export interface SwapMarket {
   sells: number
   buyVolume: number
   sellVolume: number
-  price: number
+  /** null when there is no believable price, see quality */
+  price: number | null
+  quality: Quality
   changePct: number | null
   lastT: number
   pools: number
@@ -48,7 +53,8 @@ export interface RecentSwap {
   side: 'buy' | 'sell'
   usdc: number
   amount: number
-  price: number
+  /** null for swaps too small or too strange to quote */
+  price: number | null
 }
 
 export interface Candle {
@@ -70,7 +76,8 @@ export interface TokenDetail {
   rangeSeconds: number
   from: number
   to: number
-  price: number
+  price: number | null
+  quality: Quality
   changePct: number | null
   high: number
   low: number
@@ -120,8 +127,9 @@ export function safeSymbol(symbol: string): string {
 const SUBSCRIPT = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉']
 
 /** Prices of fractions of a cent use a short form: 0.0₆7584 means 0.0000007584. */
-export function formatPrice(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '–'
+export function formatPrice(n: number | null | undefined): string {
+  // a missing or absurd price is never shown raw
+  if (n === null || n === undefined || !Number.isFinite(n) || n <= 0 || n > 1_000_000) return '–'
   if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 2 })
   if (n >= 1) return n.toFixed(4)
   if (n >= 0.0001) return n.toFixed(Math.min(8, Math.max(4, 3 - Math.floor(Math.log10(n)))))
@@ -132,6 +140,19 @@ export function formatPrice(n: number): string {
     .map((d) => SUBSCRIPT[Number(d)])
     .join('')
   return `0.0${sub}${digits}`
+}
+
+/** A price with its dollar sign, or a dash when there is no believable price. */
+export function priceLabel(n: number | null | undefined): string {
+  const f = formatPrice(n)
+  return f === '–' ? f : `$${f}`
+}
+
+/** Percent change for display. Moves beyond 1000% come from thin pools, so they are capped. */
+export function changeLabel(pct: number | null): string {
+  if (pct === null || !Number.isFinite(pct)) return '–'
+  if (Math.abs(pct) >= 1000) return `${pct > 0 ? '+' : '-'}1000%+`
+  return `${pct > 0 ? '+' : ''}${pct.toFixed(Math.abs(pct) >= 100 ? 0 : 1)}%`
 }
 
 // ---- Traders ----------------------------------------------------------------

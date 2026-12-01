@@ -22,9 +22,11 @@ interface Props {
   isFollowed: (address: string) => boolean
   onToggleFollow: (address: string) => void
   className?: string
+  /** true until the first blocks have been read, so an empty list is not shown as an answer yet */
+  loading?: boolean
 }
 
-export function Leaderboard({ wallets, selected, onSelect, isFollowed, onToggleFollow, className = '' }: Props) {
+export function Leaderboard({ wallets, selected, onSelect, isFollowed, onToggleFollow, className = '', loading = false }: Props) {
   const [tab, setTab] = useState<Tab>('volume')
   const sign = useSign()
   const [hideContracts, setHideContracts] = useState(true)
@@ -81,7 +83,16 @@ export function Leaderboard({ wallets, selected, onSelect, isFollowed, onToggleF
       </div>
 
       <ul className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-        {rows.length === 0 && <li className="p-6 text-center text-sm text-[var(--subtle)]">Waiting for data…</li>}
+        {rows.length === 0 &&
+          (loading ? (
+            Array.from({ length: 6 }).map((_, i) => <li key={i} className="mx-3 my-1.5 h-6 animate-pulse rounded bg-[var(--surface-muted)]" />)
+          ) : (
+            <li className="p-6 text-center text-sm text-[var(--subtle)]">
+              {wallets.length > 0 && hideContracts
+                ? 'Every top wallet in this window is a contract. Untick "Hide contracts" to see them.'
+                : 'No wallet activity in this window yet.'}
+            </li>
+          ))}
         {rows.map((w, i) => {
           const followed = isFollowed(w.address)
           const metric = tab === 'volume' ? w.volume : w.net < 0n ? -w.net : w.net

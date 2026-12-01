@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from 'react'
+import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { StatsBar } from '@/components/StatsBar'
 import { FlowFeed } from '@/components/FlowFeed'
@@ -95,6 +96,7 @@ export function Terminal({ token, onTokenChange, theme, onToggleTheme, view, onV
             <Leaderboard
               className="h-[440px] lg:h-auto lg:flex-[3]"
               wallets={histWallets ?? liveWallets}
+              loading={!flow.firstLoadDone}
               selected={selected}
               onSelect={select}
               isFollowed={watch.has}
@@ -111,9 +113,7 @@ export function Terminal({ token, onTokenChange, theme, onToggleTheme, view, onV
           </div>
         </div>
 
-        <footer className="shrink-0 text-center text-[11px] text-[var(--subtle)]">
-          Live data from Arc mainnet. Sonar only reads the chain and never sends transactions. Not financial advice.
-        </footer>
+        <Footer variant="flow" />
       </main>
 
       <WalletDrawer open={selected !== null} onClose={close}>

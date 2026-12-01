@@ -19,6 +19,22 @@ export function FewWalletsBadge({ flag, topShare }: { flag: 'few-wallets' | 'rou
   )
 }
 
+/** Says why a token has no price: too little liquidity, or a quote that is not believable. */
+export function LowLiquidityBadge({ quality }: { quality: 'low-liquidity' | 'absurd-price' }) {
+  return (
+    <span
+      title={
+        quality === 'absurd-price'
+          ? 'The latest quote for this token is not believable, so no price is shown.'
+          : 'No swap of at least $1 in this window, so no reliable price is shown.'
+      }
+      className="inline-flex shrink-0 items-center rounded bg-[var(--surface-strong)] px-1 py-px text-[9px] font-medium uppercase tracking-[0.06em] text-[var(--subtle)]"
+    >
+      Low liquidity
+    </span>
+  )
+}
+
 /** Marks official Arc tokens, and contracts that copy an official token's name. */
 export function TrustBadge({ trust }: { trust: Trust }) {
   if (trust === 'official') {

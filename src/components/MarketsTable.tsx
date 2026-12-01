@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { ExternalLink, Search } from 'lucide-react'
 import { useNow } from '@/hooks/useNow'
 import { compactNumber } from '@/lib/format'
-import { FewWalletsBadge, TrustBadge } from '@/components/TrustBadge'
-import { formatPrice, safeSymbol, type SwapMarket } from '@/lib/swaps'
+import { FewWalletsBadge, LowLiquidityBadge, TrustBadge } from '@/components/TrustBadge'
+import { changeLabel, priceLabel, safeSymbol, type SwapMarket } from '@/lib/swaps'
 import { buildAddressExplorerUrl } from '@/onchain-facts'
 
 const MAINNET = 5042
@@ -30,14 +30,19 @@ interface Props {
   tabs?: ReactNode
 }
 
+/** Likely fakes and tokens with no believable price stay out of the table unless the reader asks for them. */
+function isHidden(m: SwapMarket) {
+  return m.trust === 'fake' || (m.trust !== 'official' && m.quality !== 'ok')
+}
+
 export function MarketsTable({ markets: all, selected, onSelect, loading, showFakes, onShowFakes, tabs }: Props) {
-  const fakeCount = all.filter((m) => m.trust === 'fake').length
+  const hiddenCount = all.filter(isHidden).length
   const [sort, setSort] = useState<SortKey>('volume')
   const [query, setQuery] = useState('')
   const now = useNow(30000) / 1000
 
   const markets = useMemo(() => {
-    let list = showFakes ? all : all.filter((m) => m.trust !== 'fake')
+    let list = showFakes ? all : all.filter((m) => !isHidden(m))
     const q = query.trim().toLowerCase()
     if (q) list = list.filter((m) => safeSymbol(m.symbol).toLowerCase().includes(q) || m.token.includes(q))
     if (sort === 'gainers') {
@@ -55,15 +60,18 @@ export function MarketsTable({ markets: all, selected, onSelect, loading, showFa
       <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-[var(--border)] px-3 py-2">
         {tabs ?? <h2 className="display text-sm font-semibold">Tokens</h2>}
         <span className="hidden text-[11px] text-[var(--subtle)] sm:inline">USDC pairs on Uniswap v4, ranked by volume</span>
-        {fakeCount > 0 && (
-          <label className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-[var(--muted)]">
+        {hiddenCount > 0 && (
+          <label
+            className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] text-[var(--muted)]"
+            title="Hidden by default: likely fakes, and tokens with no believable price"
+          >
             <input
               type="checkbox"
               checked={showFakes}
               onChange={(e) => onShowFakes(e.target.checked)}
               className="h-3 w-3 accent-[var(--accent)]"
             />
-            Show likely fakes ({fakeCount})
+            Show {hiddenCount} hidden
           </label>
         )}
       </div>
@@ -137,12 +145,13 @@ export function MarketsTable({ markets: all, selected, onSelect, loading, showFa
               aria-pressed={selected === m.token}
               className={`${GRID} cursor-pointer border-b border-[var(--border)] px-3 py-1.5 text-[13px] hover:bg-[var(--surface-muted)] ${
                 selected === m.token ? 'bg-[var(--surface-muted)] shadow-[inset_2px_0_0_var(--accent)]' : ''
-              } ${m.trust === 'fake' ? 'opacity-60' : ''}`}
+              } ${isHidden(m) ? 'opacity-60' : ''}`}
             >
               <span className="min-w-0">
                 <span className="flex items-center gap-1">
                   <span className="truncate font-semibold">{safeSymbol(m.symbol)}</span>
                   <TrustBadge trust={m.trust} />
+                  {m.quality !== 'ok' && m.trust !== 'official' && <LowLiquidityBadge quality={m.quality} />}
                   {m.flag && <FewWalletsBadge flag={m.flag} topShare={m.topShare} />}
                   {m.createdT !== null && now - m.createdT < DAY && (
                     <span
@@ -158,11 +167,16 @@ export function MarketsTable({ markets: all, selected, onSelect, loading, showFa
                   {m.pools > 1 ? ` · ${m.pools} pools` : ''}
                 </span>
               </span>
-              <span className="num text-right text-[12px] md:text-[13px]">${formatPrice(m.price)}</span>
+              <span
+                className="num text-right text-[12px] md:text-[13px]"
+                title={m.price === null ? (m.quality === 'absurd-price' ? 'The latest quote is not believable, so no price is shown' : 'Not enough liquidity to quote a price') : undefined}
+              >
+                {priceLabel(m.price)}
+              </span>
               <span
                 className={`num text-right ${up ? 'text-[var(--success)]' : down ? 'text-[var(--danger)]' : 'text-[var(--subtle)]'}`}
               >
-                {m.changePct === null ? '–' : `${up ? '+' : ''}${m.changePct.toFixed(Math.abs(m.changePct) >= 100 ? 0 : 1)}%`}
+                {changeLabel(m.changePct)}
               </span>
               <span className="num text-right font-semibold">${compactNumber(m.volume)}</span>
               <span className="num hidden text-right text-[var(--muted)] md:block">{m.swaps.toLocaleString()}</span>

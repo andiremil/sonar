@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
+import { Footer } from '@/components/Footer'
 import { Header } from '@/components/Header'
 import { MarketsTable } from '@/components/MarketsTable'
 import { TableTabs, type MarketTab } from '@/components/TableTabs'
@@ -208,6 +209,7 @@ export function MarketsPage({ view, onViewChange, theme, onToggleTheme, status }
             )}
           </div>
         )}
+        <Footer variant="swaps" />
       </main>
     </div>
   )

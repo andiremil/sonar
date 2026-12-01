@@ -4,7 +4,7 @@ import { TrustBadge } from '@/components/TrustBadge'
 import { useNow } from '@/hooks/useNow'
 import { usePolling } from '@/hooks/usePolling'
 import { compactNumber, shortAddr, timeAgo } from '@/lib/format'
-import { formatPrice, safeSymbol, type WalletDetail } from '@/lib/swaps'
+import { priceLabel, safeSymbol, type WalletDetail } from '@/lib/swaps'
 import { buildAddressExplorerUrl, buildTxExplorerUrl } from '@/onchain-facts'
 
 const MAINNET = 5042
@@ -134,7 +134,7 @@ export function WalletSwapsPanel({ address, rangeSeconds, rangeLabel, onClose, o
                 <span className="num text-[var(--subtle)]">{timeAgo(s.t, now)}</span>
                 <span className={`font-semibold uppercase ${s.side === 'buy' ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>{s.side}</span>
                 <span className="truncate">
-                  {safeSymbol(s.symbol)} <span className="num text-[var(--subtle)]">${formatPrice(s.price)}</span>
+                  {safeSymbol(s.symbol)} <span className="num text-[var(--subtle)]">{priceLabel(s.price)}</span>
                 </span>
                 <span className="num text-right">${compactNumber(s.usdc)}</span>
               </a>

@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react'
 import { compactNumber, timeAgo } from '@/lib/format'
-import { formatPrice, safeSymbol, type RecentSwap } from '@/lib/swaps'
+import { priceLabel, safeSymbol, type RecentSwap } from '@/lib/swaps'
 import { useNow } from '@/hooks/useNow'
 import { buildTxExplorerUrl } from '@/onchain-facts'
 
@@ -45,7 +45,7 @@ export function SwapFeed({ swaps, filterSymbol, loading, className = '' }: Props
             </span>
             <span className="min-w-0">
               <span className="block truncate">{safeSymbol(s.symbol)}</span>
-              <span className="num block text-[10px] text-[var(--subtle)]">${formatPrice(s.price)}</span>
+              <span className="num block text-[10px] text-[var(--subtle)]">{priceLabel(s.price)}</span>
             </span>
             <span className={`num text-right font-semibold ${s.side === 'buy' ? 'text-[var(--success)]' : 'text-[var(--danger)]'}`}>
               ${compactNumber(s.usdc)}

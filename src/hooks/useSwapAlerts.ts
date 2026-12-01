@@ -86,7 +86,7 @@ export function useSwapAlerts(swaps: RecentSwap[], markets: SwapMarket[], onOpen
     }
     if (!settings.enabled || !settings.newTokens) return
     const nowS = Math.floor(Date.now() / 1000)
-    const added = fresh.filter((m) => m.trust !== 'fake' && m.createdT !== null && nowS - m.createdT < NEW_TOKEN_WINDOW_S)
+    const added = fresh.filter((m) => m.trust !== 'fake' && m.quality === 'ok' && m.createdT !== null && nowS - m.createdT < NEW_TOKEN_WINDOW_S)
     added.slice(0, MAX_TOASTS_PER_UPDATE).forEach((m) => {
       toast(`New token trading: ${safeSymbol(m.symbol)}`, {
         description: `First pool created in the last hour. $${compactNumber(m.volume)} traded so far.`,

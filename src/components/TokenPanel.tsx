@@ -5,7 +5,7 @@ import { SwapFeed } from '@/components/SwapFeed'
 import { FewWalletsBadge, TrustBadge } from '@/components/TrustBadge'
 import { usePolling } from '@/hooks/usePolling'
 import { compactNumber } from '@/lib/format'
-import { formatPrice, safeSymbol, type RecentSwap, type TokenDetail } from '@/lib/swaps'
+import { changeLabel, priceLabel, safeSymbol, type RecentSwap, type TokenDetail } from '@/lib/swaps'
 import { buildAddressExplorerUrl } from '@/onchain-facts'
 
 const MAINNET = 5042
@@ -87,15 +87,22 @@ export function TokenPanel({ token, rangeSeconds, rangeLabel, onClose }: Props) 
           </p>
         )}
 
+        {d && d.quality !== 'ok' && (
+          <p className="border-b border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--muted)]">
+            {d.quality === 'absurd-price'
+              ? 'The latest quote for this token is not believable, so no price is shown.'
+              : 'Low liquidity: no swap of at least $1 in this window, so no reliable price or chart is shown.'}
+          </p>
+        )}
+
         <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-3 py-3">
           <Item label={`Price (${rangeLabel})`}>
             {d ? (
               <>
-                <span className="num text-base font-semibold">${formatPrice(d.price)}</span>
+                <span className="num text-base font-semibold">{priceLabel(d.price)}</span>
                 {d.changePct != null && (
                   <span className={`num ml-1.5 text-xs ${up ? 'text-[var(--success)]' : down ? 'text-[var(--danger)]' : 'text-[var(--subtle)]'}`}>
-                    {up ? '+' : ''}
-                    {d.changePct.toFixed(Math.abs(d.changePct) >= 100 ? 0 : 1)}%
+                    {changeLabel(d.changePct)}
                   </span>
                 )}
               </>
@@ -108,7 +115,7 @@ export function TokenPanel({ token, rangeSeconds, rangeLabel, onClose }: Props) 
           <Item label="High / low">
             {d ? (
               <span className="num text-xs">
-                ${formatPrice(d.high)} / ${formatPrice(d.low)}
+                {d.high > 0 ? `${priceLabel(d.high)} / ${priceLabel(d.low)}` : '–'}
               </span>
             ) : (
               '…'
